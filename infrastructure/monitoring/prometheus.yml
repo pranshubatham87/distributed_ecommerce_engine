@@ -1,0 +1,8 @@
+global:
+  scrape_interval: 5s
+
+scrape_configs:
+  - job_name: "dce_fastapi_nodes"
+    metrics_path: "/api/v1/internal/metrics"
+    static_configs:
+      - targets: ["api-1:8000", "api-2:8000"]

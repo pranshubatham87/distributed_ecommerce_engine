@@ -1,0 +1,11 @@
+{
+  "vhosts": [{"name": "/"}],
+  "exchanges": [
+    {"name": "dce.events", "vhost": "/", "type": "topic", "durable": true},
+    {"name": "dce.dlx", "vhost": "/", "type": "direct", "durable": true}
+  ],
+  "queues": [
+    {"name": "dce.notifications.q", "vhost": "/", "durable": true},
+    {"name": "dce.orders.dlq", "vhost": "/", "durable": true}
+  ]
+}

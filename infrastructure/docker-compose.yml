@@ -1,0 +1,144 @@
+version: "3.9"
+
+services:
+  nginx:
+    image: nginx:1.25-alpine
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    ports:
+      - "8080:80"
+    depends_on:
+      - api-1
+      - api-2
+
+  api-1:
+    build:
+      context: ../backend
+    environment:
+      - DCE_USE_SQLITE=false
+      - SHARD_A_PRIMARY_URL=postgresql+psycopg2://dce_user:dce_pass@pg-shard-a-primary:5432/dce_shard_a
+      - SHARD_A_REPLICA_1_URL=postgresql+psycopg2://dce_user:dce_pass@pg-shard-a-replica-1:5432/dce_shard_a
+      - SHARD_A_REPLICA_2_URL=postgresql+psycopg2://dce_user:dce_pass@pg-shard-a-replica-2:5432/dce_shard_a
+      - SHARD_B_PRIMARY_URL=postgresql+psycopg2://dce_user:dce_pass@pg-shard-b-primary:5432/dce_shard_b
+      - SHARD_B_REPLICA_1_URL=postgresql+psycopg2://dce_user:dce_pass@pg-shard-b-replica-1:5432/dce_shard_b
+      - SHARD_B_REPLICA_2_URL=postgresql+psycopg2://dce_user:dce_pass@pg-shard-b-replica-2:5432/dce_shard_b
+      - REDIS_URL=redis://redis:6379/0
+      - RABBITMQ_URL=amqp://dce_mq:dce_mq_pass@rabbitmq:5672/
+    depends_on:
+      - pg-shard-a-primary
+      - pg-shard-b-primary
+      - redis
+      - rabbitmq
+
+  api-2:
+    build:
+      context: ../backend
+    environment:
+      - DCE_USE_SQLITE=false
+      - SHARD_A_PRIMARY_URL=postgresql+psycopg2://dce_user:dce_pass@pg-shard-a-primary:5432/dce_shard_a
+      - SHARD_A_REPLICA_1_URL=postgresql+psycopg2://dce_user:dce_pass@pg-shard-a-replica-1:5432/dce_shard_a
+      - SHARD_A_REPLICA_2_URL=postgresql+psycopg2://dce_user:dce_pass@pg-shard-a-replica-2:5432/dce_shard_a
+      - SHARD_B_PRIMARY_URL=postgresql+psycopg2://dce_user:dce_pass@pg-shard-b-primary:5432/dce_shard_b
+      - SHARD_B_REPLICA_1_URL=postgresql+psycopg2://dce_user:dce_pass@pg-shard-b-replica-1:5432/dce_shard_b
+      - SHARD_B_REPLICA_2_URL=postgresql+psycopg2://dce_user:dce_pass@pg-shard-b-replica-2:5432/dce_shard_b
+      - REDIS_URL=redis://redis:6379/0
+      - RABBITMQ_URL=amqp://dce_mq:dce_mq_pass@rabbitmq:5672/
+    depends_on:
+      - pg-shard-a-primary
+      - pg-shard-b-primary
+      - redis
+      - rabbitmq
+
+  pg-shard-a-primary:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: dce_user
+      POSTGRES_PASSWORD: dce_pass
+      POSTGRES_DB: dce_shard_a
+    volumes:
+      - ./postgres/primary/postgresql.conf:/etc/postgresql/postgresql.conf:ro
+      - ./postgres/primary/init-replication.sh:/docker-entrypoint-initdb.d/init-replication.sh:ro
+    ports:
+      - "54321:5432"
+
+  pg-shard-a-replica-1:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: dce_user
+      POSTGRES_PASSWORD: dce_pass
+      PRIMARY_HOST: pg-shard-a-primary
+    volumes:
+      - ./postgres/replica-1/replicate.sh:/replicate.sh:ro
+    depends_on:
+      - pg-shard-a-primary
+
+  pg-shard-a-replica-2:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: dce_user
+      POSTGRES_PASSWORD: dce_pass
+      PRIMARY_HOST: pg-shard-a-primary
+    volumes:
+      - ./postgres/replica-2/replicate.sh:/replicate.sh:ro
+    depends_on:
+      - pg-shard-a-primary
+
+  pg-shard-b-primary:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: dce_user
+      POSTGRES_PASSWORD: dce_pass
+      POSTGRES_DB: dce_shard_b
+    volumes:
+      - ./postgres/primary/postgresql.conf:/etc/postgresql/postgresql.conf:ro
+      - ./postgres/primary/init-replication.sh:/docker-entrypoint-initdb.d/init-replication.sh:ro
+    ports:
+      - "54322:5432"
+
+  pg-shard-b-replica-1:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: dce_user
+      POSTGRES_PASSWORD: dce_pass
+      PRIMARY_HOST: pg-shard-b-primary
+    depends_on:
+      - pg-shard-b-primary
+
+  pg-shard-b-replica-2:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: dce_user
+      POSTGRES_PASSWORD: dce_pass
+      PRIMARY_HOST: pg-shard-b-primary
+    depends_on:
+      - pg-shard-b-primary
+
+  redis:
+    image: redis:7.2-alpine
+    volumes:
+      - ./redis/redis.conf:/usr/local/etc/redis/redis.conf:ro
+    ports:
+      - "6379:6379"
+
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    environment:
+      RABBITMQ_DEFAULT_USER: dce_mq
+      RABBITMQ_DEFAULT_PASS: dce_mq_pass
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+
+  prometheus:
+    image: prom/prometheus:v2.50.1
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "9090:9090"
+
+  grafana:
+    image: grafana/grafana:10.3.3
+    ports:
+      - "3001:3000"
+    depends_on:
+      - prometheus

@@ -1,0 +1,10 @@
+{
+  "title": "Distributed Commerce Engine — Shard & Replication Telemetry",
+  "uid": "dce-scaling-overview",
+  "panels": [
+    {"title": "HTTP p95 Latency (ms)", "type": "timeseries", "targets": [{"expr": "dce_http_latency_p95_ms"}]},
+    {"title": "Shard Write Distribution", "type": "bargauge", "targets": [{"expr": "dce_shard_writes_total"}]},
+    {"title": "Redis Cache Hit Ratio", "type": "stat", "targets": [{"expr": "dce_cache_hit_ratio"}]},
+    {"title": "Inventory & Optimistic Lock Conflicts", "type": "timeseries", "targets": [{"expr": "dce_inventory_conflicts_total"}]}
+  ]
+}
